@@ -1,588 +1,399 @@
 <template>
-
-  <div ref="tableRef" class="tabulator-table-wrapper" tabindex="-1" />
-
+  <div class="table-wrapper" :class="{ 'animate-in': visible }">
+    <div class="table-toolbar">
+      <div class="toolbar-left">
+        <h3 class="table-title">🏗️ Wind Turbine Fleet</h3>
+        <span class="table-count">{{ turbines.length }} turbines</span>
+      </div>
+      <div class="toolbar-right">
+        <div class="search-box">
+          <span class="search-icon">🔍</span>
+          <input
+            v-model="searchQuery"
+            type="text"
+            placeholder="Search turbines..."
+            class="search-input"
+          />
+        </div>
+        <select v-model="statusFilter" class="filter-select">
+          <option value="">All Status</option>
+          <option value="running">Running</option>
+          <option value="maintenance">Maintenance</option>
+          <option value="idle">Idle</option>
+          <option value="warning">Warning</option>
+          <option value="offline">Offline</option>
+        </select>
+        <button class="btn btn-primary" @click="$emit('refresh')">
+          🔄 Refresh
+        </button>
+      </div>
+    </div>
+    <div ref="table" class="tabulator-container"></div>
+  </div>
 </template>
 
-
-
 <script>
-
-import { TabulatorFull as Tabulator } from 'tabulator-tables';
-
-import 'tabulator-tables/dist/css/tabulator.min.css';
-
-
+import { TabulatorFull as Tabulator } from 'tabulator-tables'
 
 export default {
-
   name: 'TabulatorTable',
-
   props: {
-
-    headers: {
-
-      type: Array,
-
-      required: true
-
-    },
-
-    data: {
-
-      type: Array,
-
-      required: true
-
-    },
-
-    nestedHeaders: {
-
-      type: Boolean,
-
-      default: false
-
-    },
-
-    columns: {
-
-      type: Array,
-
-      default: () => []
-
-    },
-
-    height: {
-
-      type: [String, Number],
-
-      default: '500px'
-
-    },
-
-    pasteEnabled: {
-
-      type: Boolean,
-
-      default: true
-
-    }
-
+    turbines: { type: Array, required: true },
   },
-
-  emits: ['update-cell', 'update-data', 'paste'],
-
   data() {
-
     return {
-
       tabulator: null,
-
-      activeCellPosition: null,
-
-      isCellEditing: false
-
-    };
-
-  },
-
-  mounted() {
-
-    this.$nextTick(() => {
-
-      this.initTabulator();
-
-    });
-
-  },
-
-  beforeUnmount() {
-
-    if (this.tabulator) {
-
-      this.tabulator.destroy();
-
-      this.tabulator = null;
-
+      searchQuery: '',
+      statusFilter: '',
+      visible: false,
     }
-
   },
-
+  watch: {
+    turbines: {
+      deep: true,
+      handler(newData) {
+        if (this.tabulator) {
+          this.tabulator.replaceData(newData)
+        }
+      },
+    },
+    searchQuery(val) {
+      this.applyFilters()
+    },
+    statusFilter() {
+      this.applyFilters()
+    },
+  },
+  mounted() {
+    setTimeout(() => { this.visible = true }, 300)
+    this.initTable()
+  },
+  beforeDestroy() {
+    if (this.tabulator) {
+      this.tabulator.destroy()
+    }
+  },
   methods: {
-
-    initTabulator() {
-
-      const headerRow = this.nestedHeaders ? this.headers[this.headers.length - 1] : this.headers;
-
-
-
-      const cols = headerRow.map((header, i) => {
-
-        const colDef = this.columns[i] || {};
-
-        const field = header.row_key || `_col${i}`;
-
-        const isIndexColumn = field === 'index';
-
-
-
-        return {
-
-          title: header.label,
-
-          field,
-
-          headerSort: false,
-
-          editable: isIndexColumn ? false : !colDef.readOnly,
-
-          editor: isIndexColumn ? false : (colDef.readOnly ? false : 'input'),
-
-          formatter: isIndexColumn ? 'rownum' : this.buildFormatter(colDef),
-
-          mutator: !isIndexColumn && colDef.valueGetter
-
-            ? (value, data) => colDef.valueGetter(data)
-
-            : undefined,
-
-          minWidth: isIndexColumn ? 60 : 80,
-
-          width: isIndexColumn ? 60 : undefined,
-
-          hozAlign: 'center',
-
-          vertAlign: 'middle',
-
-          headerHozAlign: 'center',
-
-
-
-          headerClick: (e, column) => {
-
-            const field = column.getField();
-
-
-
-            const allRows = this.tabulator.getRows();
-
-            const allColumns = this.tabulator.getColumns();
-
-
-
-            allRows.forEach(row => {
-
-              allColumns.forEach(col => {
-
-                const cell = row.getCell(col.getField());
-
-                if (cell) {
-
-                  cell.getElement().classList.remove('tabulator-range-selected');
-
-                }
-
-              });
-
-            });
-
-
-
-            allRows.forEach(row => {
-
-              const cell = row.getCell(field);
-
-              if (cell) {
-
-                cell.getElement().classList.add('tabulator-range-selected');
-
-              }
-
-            });
-
-          },
-
-        };
-
-      });
-
-
-
-
-
-
-
-      const heightPx = typeof this.height === 'number' ? `${this.height}px` : this.height;
-
-
-
-      this.tabulator = new Tabulator(this.$refs.tableRef, {
-
-        data: this.data,
-
-        columns: cols,
-
-        height: heightPx,
-
+    initTable() {
+      const statusFormatter = (cell) => {
+        const value = cell.getValue()
+        const colors = {
+          running: '#10b981',
+          maintenance: '#f59e0b',
+          idle: '#6366f1',
+          warning: '#f97316',
+          offline: '#ef4444',
+        }
+        const color = colors[value] || '#999'
+        return `<span style="
+          display:inline-flex;align-items:center;gap:6px;
+          padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;
+          background:${color}20;color:${color};text-transform:uppercase;
+        "><span style="width:7px;height:7px;border-radius:50%;background:${color};
+        ${value === 'running' ? 'animation:pulse 1.5s infinite;' : ''}
+        "></span>${value}</span>`
+      }
+
+      const powerFormatter = (cell) => {
+        const value = cell.getValue()
+        const max = 6
+        const percent = (value / max) * 100
+        let color = '#10b981'
+        if (percent < 30) color = '#ef4444'
+        else if (percent < 60) color = '#f59e0b'
+        return `<div style="display:flex;align-items:center;gap:8px;">
+          <div style="flex:1;height:6px;background:var(--border);border-radius:3px;overflow:hidden;">
+            <div style="width:${percent}%;height:100%;background:${color};border-radius:3px;transition:width 0.5s;"></div>
+          </div>
+          <span style="font-weight:600;min-width:50px;text-align:right;">${value} MW</span>
+        </div>`
+      }
+
+      const availFormatter = (cell) => {
+        const value = cell.getValue()
+        let color = '#10b981'
+        if (value < 85) color = '#ef4444'
+        else if (value < 90) color = '#f59e0b'
+        else if (value < 95) color = '#3b82f6'
+        return `<div style="display:flex;align-items:center;gap:6px;">
+          <div style="width:36px;height:36px;border-radius:50%;
+            background:conic-gradient(${color} ${value * 3.6}deg, var(--border) 0deg);
+            display:flex;align-items:center;justify-content:center;">
+            <div style="width:26px;height:26px;border-radius:50%;background:var(--card-bg);
+              display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;">
+              ${value}%
+            </div>
+          </div>
+        </div>`
+      }
+
+      this.tabulator = new Tabulator(this.$refs.table, {
+        data: this.turbines,
         layout: 'fitColumns',
-
-
-
-        selectableRange: 1,
-
-        selectableRangeColumns: true,
-
-        selectableRangeRows: false,
-
-        selectableRangeClearCells: true,
-
-
-
-        editTriggerEvent: 'click',
-
-
-
-        clipboard: this.pasteEnabled,
-
-        clipboardCopyStyled: false,
-
-        clipboardCopyConfig: {
-
-          columnHeaders: false,
-
-          rowHeaders: false
-
+        responsiveLayout: 'collapse',
+        height: '460px',
+        placeholder: 'No turbines found',
+        movableColumns: true,
+        selectable: 1,
+        columns: [
+          {
+            title: 'ID',
+            field: 'id',
+            width: 60,
+            hozAlign: 'center',
+            frozen: true,
+            headerSort: true,
+          },
+          {
+            title: 'Label',
+            field: 'label',
+            width: 110,
+            headerSort: true,
+            formatter(cell) {
+              return `<strong style="color:var(--accent);">${cell.getValue()}</strong>`
+            },
+          },
+          {
+            title: 'Park',
+            field: 'park',
+            minWidth: 140,
+            headerSort: true,
+          },
+          {
+            title: 'Model',
+            field: 'model',
+            minWidth: 120,
+            headerSort: true,
+          },
+          {
+            title: 'Status',
+            field: 'status',
+            width: 140,
+            hozAlign: 'center',
+            formatter: statusFormatter,
+            headerSort: true,
+          },
+          {
+            title: 'Power Output',
+            field: 'power',
+            minWidth: 180,
+            formatter: powerFormatter,
+            headerSort: true,
+            sorter: 'number',
+          },
+          {
+            title: 'Wind',
+            field: 'windSpeed',
+            width: 90,
+            hozAlign: 'right',
+            headerSort: true,
+            sorter: 'number',
+            formatter(cell) {
+              return `${cell.getValue()} m/s`
+            },
+          },
+          {
+            title: 'Avail.',
+            field: 'availability',
+            width: 80,
+            hozAlign: 'center',
+            formatter: availFormatter,
+            headerSort: true,
+            sorter: 'number',
+          },
+          {
+            title: 'Energy Today',
+            field: 'energyToday',
+            width: 120,
+            hozAlign: 'right',
+            headerSort: true,
+            sorter: 'number',
+            formatter(cell) {
+              return `<span style="font-weight:600;">${cell.getValue()}</span> MWh`
+            },
+          },
+        ],
+        rowClick: (_e, row) => {
+          this.$emit('row-click', row.getData())
         },
-
-        clipboardCopyRowRange: 'range',
-
-        clipboardPasteParser: 'range',
-
-        clipboardPasteAction: 'range',
-
-
-
-        columnDefaults: {
-
-          resizable: false,
-
+        rowFormatter(row) {
+          const el = row.getElement()
+          el.style.transition = 'background 0.2s'
         },
-
-      });
-
-
-
-      this.tabulator.on('clipboardPasted', (clipboard, rowData, rows) => {
-
-        this.$emit('paste', {
-
-          clipboard,
-
-          rowData,
-
-          rows,
-
-          data: this.tabulator.getData()
-
-        });
-
-
-
-        this.$emit('update-data', this.tabulator.getData());
-
-      });
-
-
-
-      this.tabulator.on('clipboardPasteError', (clipboard) => {
-
-      });
-
-
-
-      this.tabulator.on('cellClick', (_e, cell) => {
-
-        const rows = this.tabulator.getRows();
-
-        const rowIndex = rows.indexOf(cell.getRow());
-
-        const colIndex = this.tabulator.getColumns().findIndex(
-
-          c => c.getField() === cell.getColumn().getField()
-
-        );
-
-        this.activeCellPosition = { rowIndex, colIndex };
-
-        this.$refs.tableRef?.focus();
-
-      });
-
-
-
-      this.tabulator.on('cellEditing', () => {
-
-        this.isCellEditing = true;
-
-      });
-
-
-
-      this.tabulator.on('cellEditCancelled', () => {
-
-        this.isCellEditing = false;
-
-      });
-
-
-
-      this.tabulator.on('cellEdited', cell => {
-
-        this.isCellEditing = false;
-
-
-
-        const row = cell.getRow().getPosition(); // 1-based, excludes header
-
-        const header = cell.getColumn().getField();
-
-        const colIndex = this.tabulator.getColumns().findIndex(c => c.getField() === header);
-
-        const colDef = this.columns[colIndex] || {};
-
-
-
-        let newValue = cell.getValue();
-
-        const oldValue = cell.getOldValue();
-
-
-
-        if (colDef.type === 'numeric' && newValue !== '' && newValue !== null) {
-
-          const parsed = parseFloat(newValue);
-
-          newValue = isNaN(parsed) ? NaN : parsed;
-
-          cell.getRow().update({ [header]: newValue });
-
-        }
-
-
-
-        this.$emit('update-cell', {
-
-          row,
-
-          header,
-
-          oldValue,
-
-          newValue
-
-        });
-
-      });
-
+      })
     },
-
-
-
-    buildFormatter(colDef) {
-
-      const validator = colDef.validator;
-
-      return function (cell) {
-
-        const value = cell.getValue();
-
-        const el = cell.getElement();
-
-        el.style.backgroundColor = '';
-
-        if (validator) {
-
-          const isValid = validator(value);
-
-          if (!isValid) {
-
-            el.style.backgroundColor = '#ffcccc';
-
-            el.classList.add('tabulator-cell-invalid');
-
-          } else {
-
-            el.classList.remove('tabulator-cell-invalid');
-
-          }
-
-        }
-
-        return value !== null && value !== undefined ? String(value) : '';
-
-      };
-
+    applyFilters() {
+      if (!this.tabulator) return
+      const filters = []
+      if (this.searchQuery) {
+        filters.push({ field: 'label', type: 'like', value: this.searchQuery })
+      }
+      if (this.statusFilter) {
+        filters.push({ field: 'status', type: '=', value: this.statusFilter })
+      }
+      this.tabulator.setFilter(filters)
     },
-
-
-
-  }
-
-};
-
+  },
+}
 </script>
 
-
-
-<style>
-
-.tabulator .tabulator-header {
-
-  color: #222 !important;
-
+<style scoped>
+.table-wrapper {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
 }
-
-
-
-.tabulator .tabulator-header .tabulator-col {
-
-  background-color: #f0f0f0;
-
-  color: #222;
-
-  text-align: center;
-
-  font-weight: 400;
-
-  white-space: nowrap;
-
-  font-size: 12px;
-
-  border-right: 1px solid #ccc;
-
+.table-wrapper.animate-in {
+  opacity: 1;
+  transform: translateY(0);
 }
-
-
-
-.tabulator {
-
-  font-size: 12px;
-
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.table-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+.table-count {
+  font-size: 13px;
+  padding: 3px 10px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  border-radius: 20px;
+  font-weight: 600;
+}
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  transition: border-color 0.2s;
+}
+.search-box:focus-within {
+  border-color: var(--accent);
+}
+.search-icon {
+  font-size: 14px;
+}
+.search-input {
   border: none;
-
-  background-color: white !important;
-
+  background: transparent;
+  outline: none;
+  color: var(--text-h);
+  font-size: 14px;
+  width: 140px;
 }
-
-
-
-.tabulator-row .tabulator-cell {
-
-  border-right: 1px solid #ccc;
-
-  height: 23px;
-
-  padding: 0px;
-
-}
-
-
-
-
-
-.tabulator .tabulator-header {
-
-  border-top: 1px solid #ccc;
-
-}
-
-
-
-.tabulator-row.tabulator-row-even {
-
-  border-top: 1px solid #ccc;
-
-  background-color: unset;
-
-  border-bottom: 1px solid #ccc;
-
-}
-
-
-
-/* First row styling */
-
-
-
-
-
-/* Last row styling */
-
-.tabulator-row.tabulator-last-row {
-
-  border-top: 1px solid #ccc;
-
-  border-bottom: 1px solid #ccc;
-
-}
-
-
-
-.tabulator-row.tabulator-selectable:hover {
-
-  background-color: unset;
-
+.filter-select {
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-h);
+  font-size: 14px;
+  outline: none;
   cursor: pointer;
-
+}
+.filter-select:focus {
+  border-color: var(--accent);
+}
+.btn {
+  padding: 7px 16px;
+  border: none;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover {
+  opacity: 0.9;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(170, 59, 255, 0.3);
 }
 
-
-
-.tabulator .tabulator-header .tabulator-col .tabulator-col-content :hover {
-
-  color: #c8ff08 !important;
-
+.tabulator-container {
+  font-family: var(--sans);
 }
 
-
-
-/* Invalid cell styling - default red background */
-
-.tabulator-cell.tabulator-cell-invalid {
-
-  background-color: #ffcccc !important;
-
+/* Pulse animation for running status */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
-
-
-
-/* Normal selected cells (no invalid) */
-
-.tabulator-row .tabulator-cell.tabulator-range-selected:not(.tabulator-range-only-cell-selected):not(.tabulator-range-row-header):not(.tabulator-cell-invalid) {
-
-  background-color: rgba(0, 94, 255, 0.2) !important;
-
-}
-
-
-
-/* When cell is selected AND invalid, overlay semi-transparent blue on top of red */
-
-.tabulator-row .tabulator-cell.tabulator-range-selected.tabulator-cell-invalid {
-
-  background: linear-gradient(rgba(0, 94, 255, 0.15), rgba(0, 94, 255, 0.15)), #ffcccc !important;
-
-}
-
-
-
-/* First column cell styling */
-
-.tabulator-row .tabulator-cell:first-child {
-
-  border-left: 1px solid #ccc;
-
-}
-
 </style>
 
+<style>
+/* Tabulator theme overrides */
+.tabulator {
+  background: transparent !important;
+  border: none !important;
+  font-family: var(--sans) !important;
+  font-size: 14px !important;
+}
+.tabulator .tabulator-header {
+  background: var(--accent-bg) !important;
+  border-bottom: 2px solid var(--border) !important;
+}
+.tabulator .tabulator-header .tabulator-col {
+  background: transparent !important;
+  border-right: 1px solid var(--border) !important;
+}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-content {
+  padding: 10px 12px !important;
+}
+.tabulator .tabulator-header .tabulator-col .tabulator-col-title {
+  color: var(--text-h) !important;
+  font-weight: 600 !important;
+  font-size: 13px !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.4px !important;
+}
+.tabulator .tabulator-tableholder .tabulator-table .tabulator-row {
+  border-bottom: 1px solid var(--border) !important;
+  transition: background 0.15s !important;
+}
+.tabulator .tabulator-tableholder .tabulator-table .tabulator-row:hover {
+  background: var(--accent-bg) !important;
+}
+.tabulator .tabulator-tableholder .tabulator-table .tabulator-row.tabulator-selected {
+  background: color-mix(in srgb, var(--accent) 12%, transparent) !important;
+}
+.tabulator .tabulator-tableholder .tabulator-table .tabulator-row .tabulator-cell {
+  padding: 10px 12px !important;
+  border-right: 1px solid var(--border) !important;
+  color: var(--text-h) !important;
+}
+.tabulator .tabulator-tableholder .tabulator-placeholder span {
+  color: var(--text) !important;
+}
+</style>

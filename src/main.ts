@@ -1,10 +1,11 @@
 import Vue from 'vue'
-import './style.css'
 import App from './App.vue'
+import store from './store'
 import { mockPlugin } from './plugins/mockPlugins'
 
 Vue.use(mockPlugin)
 
 new Vue({
-  render: h => h(App)
-}).$mount('#app')
+    store,
+    render: h => h(App)
+} as any).$mount('#app')
