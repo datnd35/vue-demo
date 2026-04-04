@@ -93,6 +93,11 @@
           @refresh="refreshData"
         />
       </section>
+
+      <!-- Alert Management (new screen for Copilot review demo) -->
+      <section class="alert-section">
+        <AlertManagement />
+      </section>
     </main>
 
     <!-- Footer -->
@@ -116,6 +121,7 @@ import StatusChart from './components/StatusChart.vue'
 import TabulatorTable from './components/TabulatorTable.vue'
 import TurbineDetail from './components/TurbineDetail.vue'
 import NotificationToast from './components/NotificationToast.vue'
+import AlertManagement from './components/AlertManagement.vue'
 
 export default {
   name: 'App',
@@ -125,6 +131,7 @@ export default {
     TabulatorTable,
     TurbineDetail,
     NotificationToast,
+    AlertManagement,
   },
   data() {
     return {
@@ -437,6 +444,11 @@ body {
 
 .table-section {
   width: 100%;
+}
+
+.alert-section {
+  width: 100%;
+  margin-top: 8px;
 }
 
 /* ── Footer ────────────────────────────────────────── */
