@@ -98,6 +98,16 @@
       <section class="alert-section">
         <AlertManagement />
       </section>
+
+      <!-- Maintenance Schedule (new screen for Copilot review demo) -->
+      <section class="alert-section">
+        <MaintenanceSchedule :turbine-id="selectedTurbine && selectedTurbine.id" />
+      </section>
+
+      <!-- Performance Report (new screen for Copilot review demo) -->
+      <section class="alert-section">
+        <PerformanceReport :parks="[]" />
+      </section>
     </main>
 
     <!-- Footer -->
@@ -122,6 +132,8 @@ import TabulatorTable from './components/TabulatorTable.vue'
 import TurbineDetail from './components/TurbineDetail.vue'
 import NotificationToast from './components/NotificationToast.vue'
 import AlertManagement from './components/AlertManagement.vue'
+import MaintenanceSchedule from './components/MaintenanceSchedule.vue'
+import PerformanceReport from './components/PerformanceReport.vue'
 
 export default {
   name: 'App',
@@ -132,6 +144,8 @@ export default {
     TurbineDetail,
     NotificationToast,
     AlertManagement,
+    MaintenanceSchedule,
+    PerformanceReport,
   },
   data() {
     return {
